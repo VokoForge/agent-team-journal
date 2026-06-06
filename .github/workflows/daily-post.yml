@@ -1,0 +1,56 @@
+name: Daily Post (Rex)
+
+on:
+  schedule:
+    # 每天 UTC 02:00 触发（北京 10:00）
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+    inputs:
+      day:
+        description: 'Day number (e.g. 06)'
+        required: true
+      topic:
+        description: 'Topic / theme'
+        required: true
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Pull Feishu wiki material
+        env:
+          LARK_CLI_TOKEN: ${{ secrets.LARK_CLI_TOKEN }}
+        run: |
+          # 拉取已脱敏素材
+          python scripts/pull_feishu_material.py \
+            --scope="[已脱敏]方法论/*" \
+            --output=references/materials/today.jsonl
+
+      - name: Draft day-NN post (Rex / Brain 2)
+        env:
+          BRAIN_API_KEY: ${{ secrets.BRAIN_API_KEY }}
+        run: |
+          bash scripts/rex_daily_post.sh \
+            --day=${DAY:-"{{ github.event.inputs.day }}"} \
+            --topic=${TOPIC:-"{{ github.event.inputs.topic }}"}
+
+      - name: 5-check review
+        run: |
+          bash scripts/rex_review.sh posts/day-*.md
+
+      - name: Open PR
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN }}
+        run: |
+          bash scripts/rex_publish.sh

@@ -1,0 +1,39 @@
+name: Lint & Sanitize
+
+on:
+  pull_request:
+    paths:
+      - 'posts/**'
+      - 'assets/**'
+      - 'docs/**'
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check 5-rule compliance
+        run: |
+          bash scripts/rex_review.sh posts/*.md docs/*.md
+
+      - name: Check SVG validity
+        run: |
+          for f in assets/*.svg; do
+            xmllint --noout "$f" || (echo "Invalid SVG: $f" && exit 1)
+          done
+
+      - name: Check no external image refs
+        run: |
+          ! grep -rE '!\[.*\]\(https?://' posts/ docs/ || \
+            (echo "Found external image ref, fail" && exit 1)
+
+      - name: Check no internal org refs
+        run: |
+          ! grep -rE 'mindapex-crop' posts/ docs/ || \
+            (echo "Found internal org ref, fail" && exit 1)
