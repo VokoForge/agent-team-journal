@@ -24,8 +24,15 @@ jobs:
 
       - name: Check SVG validity
         run: |
+          sudo apt-get install -y libxml2-utils >/dev/null 2>&1 || true
           for f in assets/*.svg; do
-            xmllint --noout "$f" || (echo "Invalid SVG: $f" && exit 1)
+            if command -v xmllint >/dev/null 2>&1; then
+              xmllint --noout "$f" || (echo "Invalid SVG: $f" && exit 1)
+            else
+              # Fallback: 用 python xml.etree
+              python -c "import xml.etree.ElementTree as ET; ET.parse('$f')" || \
+                (echo "Invalid SVG: $f" && exit 1)
+            fi
           done
 
       - name: Check no external image refs
